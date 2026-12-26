@@ -1,21 +1,3 @@
-/*
-Copyright (C) 2023-2026 QuantumNous
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-For commercial licensing, please contact support@quantumnous.com
-*/
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
@@ -57,8 +39,6 @@ import {
 } from '@/components/ui/tooltip'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatTimestampRelative, formatTimestampToDate } from '@/lib/format'
-import { handleServerError } from '@/lib/handle-server-error'
-import { createServerError } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
 import {
@@ -502,7 +482,7 @@ export function SystemInstancesPanel() {
     queryFn: async () => {
       const res = await listSystemInstances()
       if (!res.success || !Array.isArray(res.data)) {
-        throw createServerError(res, t('We could not load instances.'))
+        throw new Error(res.message || t('We could not load instances.'))
       }
       return res.data
     },
@@ -529,7 +509,7 @@ export function SystemInstancesPanel() {
     mutationFn: async (nodeName: string) => {
       const res = await deleteStaleSystemInstance(nodeName)
       if (!res.success) {
-        throw createServerError(res, t('Delete failed'))
+        throw new Error(res.message || t('Delete failed'))
       }
       return res
     },
@@ -542,7 +522,7 @@ export function SystemInstancesPanel() {
       setDeleteTarget(null)
     },
     onError: (error) => {
-      handleServerError(error, t('Delete failed'))
+      toast.error(error instanceof Error ? error.message : t('Delete failed'))
       void invalidateInstances()
     },
     onSettled: () => {
@@ -554,7 +534,7 @@ export function SystemInstancesPanel() {
     mutationFn: async () => {
       const res = await deleteStaleSystemInstances()
       if (!res.success) {
-        throw createServerError(res, t('Delete failed'))
+        throw new Error(res.message || t('Delete failed'))
       }
       return res
     },
@@ -568,7 +548,7 @@ export function SystemInstancesPanel() {
       setDeleteAllConfirmOpen(false)
     },
     onError: (error) => {
-      handleServerError(error, t('Delete failed'))
+      toast.error(error instanceof Error ? error.message : t('Delete failed'))
     },
   })
 

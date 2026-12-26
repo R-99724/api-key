@@ -1,21 +1,3 @@
-/*
-Copyright (C) 2023-2026 QuantumNous
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-For commercial licensing, please contact support@quantumnous.com
-*/
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -26,9 +8,12 @@ import { useAuthStore } from '@/stores/auth-store'
 export type TopNavLink = {
   title: string
   href: string
+  isActive?: boolean
   disabled?: boolean
   requiresAuth?: boolean
   external?: boolean
+  /** Emphasized nav chip (e.g. Business Consultation) */
+  accent?: boolean
 }
 
 /**
@@ -44,7 +29,7 @@ export type TopNavLink = {
  * }
  */
 export function useTopNavLinks(): TopNavLink[] {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { status } = useStatus()
   const { auth } = useAuthStore()
 
@@ -72,7 +57,16 @@ export function useTopNavLinks(): TopNavLink[] {
     links.push({ title: t('Console'), href: '/dashboard' })
   }
 
-  links.push({ title: t('Business Consultation'), href: '/business' })
+  // Business Consultation -> /business (always visible, next to Console)
+  links.push({
+    title: t('Business Consultation', {
+      defaultValue: i18n.resolvedLanguage?.startsWith('zh')
+        ? '商务咨询'
+        : 'Business Consultation',
+    }),
+    href: '/business',
+    accent: true,
+  })
 
   // Pricing
   const pricing = modules?.pricing
@@ -95,6 +89,13 @@ export function useTopNavLinks(): TopNavLink[] {
     } else {
       links.push({ title: t('Docs'), href: '/docs' })
     }
+  }
+
+  // Experience Hub (Photo playground — unified image + video)
+  const photo = modules?.photo
+  if (photo && typeof photo === 'object' && photo.enabled) {
+    const requiresAuth = photo.requireAuth && !isAuthed
+    links.push({ title: t('Experience Hub'), href: '/photo', requiresAuth })
   }
 
   // About

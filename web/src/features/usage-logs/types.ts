@@ -1,26 +1,7 @@
-/*
-Copyright (C) 2023-2026 QuantumNous
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-For commercial licensing, please contact support@quantumnous.com
-*/
 /**
  * Type definitions for usage logs
  */
 import type { RequestRuleTrace } from '@/features/pricing/lib/billing-expr'
-import type { PolicyEvent } from '@/features/system-settings/request-policies/api'
 
 import type { UsageLog } from './data/schema'
 // ============================================================================
@@ -116,7 +97,6 @@ export interface ToolSurchargeItem {
 
 export interface LogOtherData {
   admin_info?: {
-    request_policy?: PolicyEvent[]
     is_multi_key?: boolean
     multi_key_index?: number
     use_channel?: number[]
@@ -136,7 +116,7 @@ export interface LogOtherData {
     admin_role?: number
     auth_method?: 'session' | 'access_token' | string
     // Quota saturation marker: set when a quota conversion clamped at the
-    // supported single-request bound (overflow/underflow) or hit a NaN fallback while computing
+    // int32 bound (overflow/underflow) or hit a NaN fallback while computing
     // this request's charge. Admin-only (nested under admin_info).
     quota_saturation?: {
       op: string
@@ -144,21 +124,7 @@ export interface LogOtherData {
       original: number
       clamped: number
     }
-    // Reject / intercept reason (admin only)
-    reject_reason?: string
-    task_plugin?: TaskPluginInfo
   }
-  root_info?: {
-    task_plugin?: TaskPluginRuntimeInfo
-    upstream_task_id?: string
-    node_name?: string
-  }
-  // Structured log content: English source keys plus params, rendered in the
-  // viewer's language. `content` keeps the English text for older clients.
-  content_parts?: {
-    key: string
-    params?: Record<string, string | number | boolean>
-  }[]
   // Language-independent operation descriptor (audit/login logs).
   // Frontend renders localized content from action + params via i18n templates.
   op?: {
@@ -186,12 +152,9 @@ export interface LogOtherData {
   text_input?: number
   text_output?: number
   cache_tokens?: number
-  image_cache_tokens?: number
-  billing_tokens?: Record<string, number>
   cache_creation_tokens?: number
   cache_creation_tokens_5m?: number
   cache_creation_tokens_1h?: number
-  cache_creation_tokens_12h?: number
   claude?: boolean
   model_ratio?: number
   completion_ratio?: number
@@ -202,16 +165,8 @@ export interface LogOtherData {
   cache_creation_ratio?: number
   cache_creation_ratio_5m?: number
   cache_creation_ratio_1h?: number
-  cache_creation_ratio_12h?: number
   is_model_mapped?: boolean
   upstream_model_name?: string
-  // Diagnostic only. Whether the names disagree is derived in the UI via
-  // isResponseModelMismatch so old rows follow the current comparison rule.
-  response_model?: {
-    requested_model: string
-    upstream_model: string
-    returned_model: string
-  }
   audio_ratio?: number
   audio_completion_ratio?: number
   frt?: number
@@ -220,13 +175,9 @@ export interface LogOtherData {
   // expression; the matched tier and request-rule traces come from the actual
   // settlement run.
   billing_mode?: string
-  billing_unit?: 'token' | 'request'
-  fixed_price?: number
-  image_count?: number
   expr_b64?: string
   matched_tier?: string
   request_rules?: RequestRuleTrace[]
-  usage_facts?: Record<string, string | number>
   reasoning_effort?: string
   image?: boolean
   image_ratio?: number
@@ -260,15 +211,29 @@ export interface LogOtherData {
   violation_fee_code?: string
   violation_fee_marker?: string
   fee_quota?: number
+  // Reject / intercept reason (admin)
+  reject_reason?: string
   // Task-related fields (for refund logs, type=6)
   is_task?: boolean
-  // The submitting request returned the task result itself (an immediate
-  // result, or an OpenAI Images request the gateway waited on).
-  task_sync?: boolean
-  // The inline result was not persisted, so no artifact can be retrieved.
-  result_discarded?: boolean
   task_id?: string
   reason?: string
+  // 视频输入计费配置（管理端口径，人民币/百万 token）：命中档位与两档单价。
+  video_input_price?: { no_video?: number; video?: number }
+  video_input_tier?: 'no_video' | 'video' | string
+  // 本次生效的视频输入倍率（有视频价 / 无视频价），用于反推老日志的命中档位。
+  video_input?: number
+  // 按分辨率计费命中的分辨率档位与计费单位（second | million_tokens）。
+  resolution?: string
+  billing_unit?: string
+  // 预扣时按「时长 × 宽 × 高 × 24fps / 1024」估算的视频 token 数。
+  est_video_tokens?: number
+  // 任务完成后上游返回的真实视频 token 数（结算日志）。
+  actual_video_tokens?: number
+  // 本次实际计价单价（按秒：美元/秒；按 token：美元/百万 token，已含视频输入倍率）。
+  applied_unit_price?: number
+  // 差额结算日志：预扣额度与实际应扣额度（用于展示补扣 / 退还）。
+  pre_consumed_quota?: number
+  actual_quota?: number
   // Subscription billing fields
   subscription_plan_id?: string
   subscription_plan_title?: string
@@ -329,97 +294,16 @@ export interface TaskLog {
   task_id: string
   action: string // MUSIC, LYRICS, GENERATE, TEXT_GENERATE, etc.
   channel_id: number
-  group: string
-  quota: number
   submit_time: number // seconds
-  start_time?: number // seconds
   finish_time?: number // seconds
   progress?: string
   progress_message_en?: string
-  data?: unknown
-  properties?: {
-    input?: string
-    upstream_model_name?: string
-    origin_model_name?: string
-  }
-  legacy_video_available?: boolean
-  // A synchronous result returned inline and never persisted; artifact
-  // retrieval is not offered for it.
-  result_discarded?: boolean
+  data?: string // JSON string
   fail_reason?: string
   status: string // NOT_START, SUBMITTED, IN_PROGRESS, SUCCESS, FAILURE, QUEUED, UNKNOWN
-  admin_info?: {
-    request_id?: string
-    request_path?: string
-    task_plugin?: TaskPluginInfo
-  }
-  root_info?: {
-    task_plugin?: TaskPluginRuntimeInfo
-    upstream_task_id?: string
-    node_name?: string
-  }
+  other?: string
   created_at?: number
   updated_at?: number
-}
-
-export interface TaskPluginInfo {
-  key: string
-  name: string
-  version?: string
-  author?: TaskPluginAuthor
-}
-
-export interface TaskPluginAuthor {
-  name: string
-  url?: string
-}
-
-export interface TaskPluginRuntimeInfo {
-  key: string
-  version: string
-  api_version: number
-  generation: number
-}
-
-export type TaskArtifactType = 'image' | 'video' | 'audio' | 'file'
-
-export interface TaskArtifact {
-  key: string
-  type: TaskArtifactType
-  mime_type?: string
-  content_url: string
-}
-
-export interface AudioClip {
-  clip_id?: string
-  id?: string
-  title?: string
-  tags?: string
-  duration?: number
-  audio_url?: string
-  image_url?: string
-  image_large_url?: string
-  metadata?: {
-    tags?: string
-    duration?: number
-  }
-}
-
-export interface TaskArtifactProjection {
-  artifacts: TaskArtifact[]
-  legacyContentUrl?: string
-  legacyAudioClips?: AudioClip[]
-}
-
-export interface TaskArtifactsResponse {
-  success: boolean
-  message?: string
-  code?: string
-  data?: {
-    artifacts?: unknown
-    legacy_content_url?: unknown
-    legacy_audio_clips?: unknown
-  }
 }
 
 // ============================================================================

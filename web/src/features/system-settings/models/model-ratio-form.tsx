@@ -1,29 +1,12 @@
-/*
-Copyright (C) 2023-2026 QuantumNous
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-For commercial licensing, please contact support@quantumnous.com
-*/
 import { useQuery } from '@tanstack/react-query'
 import { Code2, Eye, RotateCcw, Save } from 'lucide-react'
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
+import { useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { JsonCodeEditor } from '@/components/json-code-editor'
-import { LearnMore } from '@/components/learn-more'
 import { Button } from '@/components/ui/button'
 import {
   Form,
@@ -36,19 +19,43 @@ import {
 } from '@/components/ui/form'
 import { Switch } from '@/components/ui/switch'
 import { getEnabledModels } from '@/features/channels/api'
-import { handleServerError } from '@/lib/handle-server-error'
-import { requireServerSuccess } from '@/lib/server-error-message'
 
+import { FormDirtyIndicator } from '../components/form-dirty-indicator'
 import {
   SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageActionsPortal } from '../components/settings-page-context'
 import {
   ModelRatioVisualEditor,
   type ModelRatioVisualEditorHandle,
 } from './model-ratio-visual-editor'
+import { normalizeJsonString } from './utils'
+
+const PRICING_JSON_FIELD_MAP: Record<string, keyof ModelFormValues> = {
+  'billing_setting.billing_mode': 'BillingMode',
+  'billing_setting.billing_expr': 'BillingExpr',
+  'billing_setting.resolution_price': 'ResolutionPrice',
+  'billing_setting.resolution_unit': 'ResolutionUnit',
+  'billing_setting.video_input_price': 'VideoInputPrice',
+}
+
+const PRICING_WATCH_FIELDS = [
+  'ModelPrice',
+  'ModelRatio',
+  'CacheRatio',
+  'CreateCacheRatio',
+  'CompletionRatio',
+  'ImageRatio',
+  'AudioRatio',
+  'AudioCompletionRatio',
+  'BillingMode',
+  'BillingExpr',
+  'ResolutionPrice',
+  'ResolutionUnit',
+  'VideoInputPrice',
+  'ExposeRatioEnabled',
+] as const satisfies ReadonlyArray<keyof ModelFormValues>
 
 type ModelFormValues = {
   ModelPrice: string
@@ -62,7 +69,9 @@ type ModelFormValues = {
   ExposeRatioEnabled: boolean
   BillingMode: string
   BillingExpr: string
-  PluginBillingExpr: string
+  ResolutionPrice: string
+  ResolutionUnit: string
+  VideoInputPrice: string
 }
 
 type ModelRatioFormProps = {
@@ -180,11 +189,12 @@ export const ModelRatioForm = memo(function ModelRatioForm({
   const { t } = useTranslation()
   const isUnsetVariant = variant === 'unset'
   const [editMode, setEditMode] = useState<'visual' | 'json'>('visual')
+  const [editorOpen, setEditorOpen] = useState(false)
   const visualEditorRef = useRef<ModelRatioVisualEditorHandle>(null)
 
   const enabledModelsQuery = useQuery({
     queryKey: ['enabled-models'],
-    queryFn: async () => requireServerSuccess(await getEnabledModels()),
+    queryFn: getEnabledModels,
     enabled: isUnsetVariant,
   })
 
@@ -197,22 +207,12 @@ export const ModelRatioForm = memo(function ModelRatioForm({
 
   useEffect(() => {
     if (!enabledModelsError) return
-    handleServerError(
-      enabledModelsQuery.error ?? enabledModelsQuery.data,
-      t('Failed to load enabled models')
-    )
-  }, [
-    enabledModelsError,
-    enabledModelsErrorMessage,
-    enabledModelsQuery.error,
-    enabledModelsQuery.data,
-    t,
-  ])
+    toast.error(enabledModelsErrorMessage || t('Failed to load enabled models'))
+  }, [enabledModelsError, enabledModelsErrorMessage, t])
 
   const handleFieldChange = useCallback(
     (field: keyof ModelFormValues, value: string) => {
       form.setValue(field, value, {
-        shouldValidate: true,
         shouldDirty: true,
       })
     },
@@ -232,40 +232,110 @@ export const ModelRatioForm = memo(function ModelRatioForm({
     await form.handleSubmit(onSave)()
   }, [editMode, form, onSave])
 
+  const handlePersist = useCallback(async () => {
+    await form.handleSubmit(onSave)()
+  }, [form, onSave])
+
+  const [
+    watchedModelPrice,
+    watchedModelRatio,
+    watchedCacheRatio,
+    watchedCreateCacheRatio,
+    watchedCompletionRatio,
+    watchedImageRatio,
+    watchedAudioRatio,
+    watchedAudioCompletionRatio,
+    watchedBillingMode,
+    watchedBillingExpr,
+    watchedResolutionPrice,
+    watchedResolutionUnit,
+    watchedVideoInputPrice,
+    watchedExposeRatioEnabled,
+  ] = useWatch({
+    control: form.control,
+    name: PRICING_WATCH_FIELDS,
+  })
+
+  const normalizedDraftValues = useMemo(
+    () => ({
+      ModelPrice: normalizeJsonString(watchedModelPrice ?? ''),
+      ModelRatio: normalizeJsonString(watchedModelRatio ?? ''),
+      CacheRatio: normalizeJsonString(watchedCacheRatio ?? ''),
+      CreateCacheRatio: normalizeJsonString(watchedCreateCacheRatio ?? ''),
+      CompletionRatio: normalizeJsonString(watchedCompletionRatio ?? ''),
+      ImageRatio: normalizeJsonString(watchedImageRatio ?? ''),
+      AudioRatio: normalizeJsonString(watchedAudioRatio ?? ''),
+      AudioCompletionRatio: normalizeJsonString(
+        watchedAudioCompletionRatio ?? ''
+      ),
+      BillingMode: normalizeJsonString(watchedBillingMode ?? ''),
+      BillingExpr: normalizeJsonString(watchedBillingExpr ?? ''),
+      ResolutionPrice: normalizeJsonString(watchedResolutionPrice ?? ''),
+      ResolutionUnit: normalizeJsonString(watchedResolutionUnit ?? ''),
+      VideoInputPrice: normalizeJsonString(watchedVideoInputPrice ?? ''),
+    }),
+    [
+      watchedAudioCompletionRatio,
+      watchedAudioRatio,
+      watchedBillingExpr,
+      watchedBillingMode,
+      watchedCacheRatio,
+      watchedCompletionRatio,
+      watchedCreateCacheRatio,
+      watchedImageRatio,
+      watchedModelPrice,
+      watchedModelRatio,
+      watchedResolutionPrice,
+      watchedResolutionUnit,
+      watchedVideoInputPrice,
+    ]
+  )
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (editorOpen) return true
+
+    return (
+      normalizedDraftValues.ModelPrice !== savedValues.ModelPrice ||
+      normalizedDraftValues.ModelRatio !== savedValues.ModelRatio ||
+      normalizedDraftValues.CacheRatio !== savedValues.CacheRatio ||
+      normalizedDraftValues.CreateCacheRatio !== savedValues.CreateCacheRatio ||
+      normalizedDraftValues.CompletionRatio !== savedValues.CompletionRatio ||
+      normalizedDraftValues.ImageRatio !== savedValues.ImageRatio ||
+      normalizedDraftValues.AudioRatio !== savedValues.AudioRatio ||
+      normalizedDraftValues.AudioCompletionRatio !==
+        savedValues.AudioCompletionRatio ||
+      normalizedDraftValues.BillingMode !== savedValues.BillingMode ||
+      normalizedDraftValues.BillingExpr !== savedValues.BillingExpr ||
+      normalizedDraftValues.ResolutionPrice !== savedValues.ResolutionPrice ||
+      normalizedDraftValues.ResolutionUnit !== savedValues.ResolutionUnit ||
+      normalizedDraftValues.VideoInputPrice !==
+        savedValues.VideoInputPrice ||
+      watchedExposeRatioEnabled !== savedValues.ExposeRatioEnabled
+    )
+  }, [
+    editorOpen,
+    normalizedDraftValues,
+    savedValues,
+    watchedExposeRatioEnabled,
+  ])
+
+  const handlePricingChange = useCallback(
+    (field: string, value: string) => {
+      const formField =
+        PRICING_JSON_FIELD_MAP[field] || (field as keyof ModelFormValues)
+      handleFieldChange(formField, value)
+    },
+    [handleFieldChange]
+  )
+
+  const isDirty = hasUnsavedChanges
+
   return (
-    <Form {...form}>
-      <div className='flex min-h-0 flex-1 flex-col gap-6'>
-        {!isUnsetVariant && (
-          <div className='flex shrink-0 flex-wrap items-center justify-end gap-2'>
-            <SettingsPageActionsPortal>
-              <FormField
-                control={form.control}
-                name='ExposeRatioEnabled'
-                render={({ field }) => (
-                  <SettingsSwitchItem className='gap-2 py-0'>
-                    <SettingsSwitchContent>
-                      <FormLabel>{t('Expose ratio API')}</FormLabel>
-                      <FormDescription className='sr-only'>
-                        {t(
-                          'Allow clients to query configured prices via `/api/ratio`.'
-                        )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <LearnMore contentProps={{ side: 'bottom', align: 'end' }}>
-                      {t(
-                        'Allow clients to query configured prices via `/api/ratio`.'
-                      )}
-                    </LearnMore>
-                  </SettingsSwitchItem>
-                )}
-              />
-            </SettingsPageActionsPortal>
+    <div className='space-y-6'>
+      {!isUnsetVariant && (
+        <>
+          <FormDirtyIndicator isDirty={isDirty} />
+          <div className='flex flex-wrap justify-end gap-2'>
             <Button
               type='button'
               variant='destructive'
@@ -276,17 +346,15 @@ export const ModelRatioForm = memo(function ModelRatioForm({
               <RotateCcw data-icon='inline-start' />
               {t('Reset prices')}
             </Button>
-            {editMode === 'json' && (
-              <Button
-                type='button'
-                size='sm'
-                onClick={handleSave}
-                disabled={isSaving}
-              >
-                <Save data-icon='inline-start' />
-                {isSaving ? t('Saving...') : t('Save model prices')}
-              </Button>
-            )}
+            <Button
+              type='button'
+              size='sm'
+              onClick={handleSave}
+              disabled={isSaving || !isDirty}
+            >
+              <Save data-icon='inline-start' />
+              {isSaving ? t('Saving...') : t('Save model prices')}
+            </Button>
             <Button variant='outline' size='sm' onClick={toggleEditMode}>
               {editMode === 'visual' ? (
                 <>
@@ -301,10 +369,12 @@ export const ModelRatioForm = memo(function ModelRatioForm({
               )}
             </Button>
           </div>
-        )}
+        </>
+      )}
 
+      <Form {...form}>
         {editMode === 'visual' ? (
-          <div className='flex min-h-0 flex-1 flex-col gap-6'>
+          <div className='space-y-6'>
             <ModelRatioVisualEditor
               ref={visualEditorRef}
               savedModelPrice={savedValues.ModelPrice}
@@ -317,18 +387,22 @@ export const ModelRatioForm = memo(function ModelRatioForm({
               savedAudioCompletionRatio={savedValues.AudioCompletionRatio}
               savedBillingMode={savedValues.BillingMode}
               savedBillingExpr={savedValues.BillingExpr}
-              savedPluginBillingExpr={savedValues.PluginBillingExpr}
-              modelPrice={form.watch('ModelPrice')}
-              modelRatio={form.watch('ModelRatio')}
-              cacheRatio={form.watch('CacheRatio')}
-              createCacheRatio={form.watch('CreateCacheRatio')}
-              completionRatio={form.watch('CompletionRatio')}
-              imageRatio={form.watch('ImageRatio')}
-              audioRatio={form.watch('AudioRatio')}
-              audioCompletionRatio={form.watch('AudioCompletionRatio')}
-              billingMode={form.watch('BillingMode')}
-              billingExpr={form.watch('BillingExpr')}
-              pluginBillingExpr={form.watch('PluginBillingExpr')}
+              savedResolutionPrice={savedValues.ResolutionPrice}
+              savedResolutionUnit={savedValues.ResolutionUnit}
+              savedVideoInputPrice={savedValues.VideoInputPrice}
+              modelPrice={watchedModelPrice ?? ''}
+              modelRatio={watchedModelRatio ?? ''}
+              cacheRatio={watchedCacheRatio ?? ''}
+              createCacheRatio={watchedCreateCacheRatio ?? ''}
+              completionRatio={watchedCompletionRatio ?? ''}
+              imageRatio={watchedImageRatio ?? ''}
+              audioRatio={watchedAudioRatio ?? ''}
+              audioCompletionRatio={watchedAudioCompletionRatio ?? ''}
+              billingMode={watchedBillingMode ?? ''}
+              billingExpr={watchedBillingExpr ?? ''}
+              resolutionPrice={watchedResolutionPrice ?? ''}
+              resolutionUnit={watchedResolutionUnit ?? ''}
+              videoInputPrice={watchedVideoInputPrice ?? ''}
               candidateModelNames={
                 isUnsetVariant ? enabledModelsQuery.data?.data : undefined
               }
@@ -337,18 +411,36 @@ export const ModelRatioForm = memo(function ModelRatioForm({
               }
               filterMode={isUnsetVariant ? 'unset' : 'all'}
               onSave={handleSave}
+              onPersist={handlePersist}
+              onEditorOpenChange={setEditorOpen}
               isSaving={isSaving}
-              onChange={(field, value) => {
-                const fieldMap: Record<string, keyof ModelFormValues> = {
-                  'billing_setting.billing_mode': 'BillingMode',
-                  'billing_setting.billing_expr': 'BillingExpr',
-                  'billing_setting.plugin_billing_expr': 'PluginBillingExpr',
-                }
-                const formField =
-                  fieldMap[field] || (field as keyof ModelFormValues)
-                handleFieldChange(formField, value)
-              }}
+              onChange={handlePricingChange}
             />
+
+            {!isUnsetVariant && (
+              <FormField
+                control={form.control}
+                name='ExposeRatioEnabled'
+                render={({ field }) => (
+                  <SettingsSwitchItem>
+                    <SettingsSwitchContent>
+                      <FormLabel>{t('Expose ratio API')}</FormLabel>
+                      <FormDescription>
+                        {t(
+                          'Allow clients to query configured ratios via `/api/ratio`.'
+                        )}
+                      </FormDescription>
+                    </SettingsSwitchContent>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
+                  </SettingsSwitchItem>
+                )}
+              />
+            )}
           </div>
         ) : (
           <SettingsForm onSubmit={form.handleSubmit(onSave)}>
@@ -363,9 +455,32 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                 />
               ))}
             </div>
+
+            <FormField
+              control={form.control}
+              name='ExposeRatioEnabled'
+              render={({ field }) => (
+                <SettingsSwitchItem>
+                  <SettingsSwitchContent>
+                    <FormLabel>{t('Expose ratio API')}</FormLabel>
+                    <FormDescription>
+                      {t(
+                        'Allow clients to query configured ratios via `/api/ratio`.'
+                      )}
+                    </FormDescription>
+                  </SettingsSwitchContent>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </SettingsSwitchItem>
+              )}
+            />
           </SettingsForm>
         )}
-      </div>
-    </Form>
+      </Form>
+    </div>
   )
 })
