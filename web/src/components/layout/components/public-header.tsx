@@ -97,7 +97,9 @@ export function PublicHeader(props: PublicHeaderProps) {
   const user = auth.user
   const isAuthenticated = !!user
   const displaySiteName = customSiteName || systemName
-  const links = dynamicLinks.length > 0 ? dynamicLinks : navLinks
+  const isBusiness = pathname === '/business' || pathname === '/business/'
+  const links =
+    props.navLinks ?? (dynamicLinks.length > 0 ? dynamicLinks : navLinks)
 
   let logoContent: ReactNode = (
     <HeaderLogo
@@ -199,16 +201,23 @@ export function PublicHeader(props: PublicHeaderProps) {
 
   return (
     <>
-      <header className='pointer-events-none fixed inset-x-0 top-0 z-50'>
+      <header
+        className={cn(
+          'pointer-events-none fixed inset-x-0 top-0 z-50',
+          props.className
+        )}
+      >
         <div
           className={cn(
             'pointer-events-auto mx-auto transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]',
+            isBusiness && 'business-header-shell',
             scrolled ? 'max-w-[52rem] px-3 pt-3' : 'max-w-7xl px-4 pt-0 md:px-6'
           )}
         >
           <nav
             className={cn(
               'flex items-center justify-between gap-2 transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]',
+              isBusiness && 'business-header-nav',
               scrolled
                 ? 'bg-background/60 ring-border/50 h-12 rounded-2xl pr-1.5 pl-4 shadow-[0_2px_16px_-6px_rgba(0,0,0,0.08),0_0_0_0.5px_rgba(0,0,0,0.02)] ring-[0.5px] backdrop-blur-2xl dark:shadow-[0_2px_16px_-6px_rgba(0,0,0,0.4)]'
                 : 'h-16 px-2'
@@ -218,9 +227,17 @@ export function PublicHeader(props: PublicHeaderProps) {
             <div className='@container/system-brand flex min-w-0 flex-1 items-center gap-1 lg:min-w-36'>
               <Link
                 to={homeUrl}
-                className='group flex min-w-0 items-center gap-2.5'
+                className={cn(
+                  'group flex min-w-0 items-center gap-2.5',
+                  isBusiness && 'business-header-brand'
+                )}
               >
-                <div className='flex size-7 shrink-0 items-center justify-center transition-all duration-300 group-hover:scale-105'>
+                <div
+                  className={cn(
+                    'flex size-7 shrink-0 items-center justify-center transition-all duration-300 group-hover:scale-105',
+                    isBusiness && 'business-header-logo'
+                  )}
+                >
                   {logoContent}
                 </div>
                 <span
@@ -238,7 +255,12 @@ export function PublicHeader(props: PublicHeaderProps) {
             </div>
 
             {/* Desktop nav */}
-            <div className='hidden min-w-0 items-center gap-0.5 lg:flex'>
+            <div
+              className={cn(
+                'hidden min-w-0 items-center gap-0.5 lg:flex',
+                isBusiness && 'business-header-links'
+              )}
+            >
               {links.map((link) => {
                 const isActive = pathname === link.href
                 if (link.external) {
@@ -270,6 +292,9 @@ export function PublicHeader(props: PublicHeaderProps) {
                     onClick={(event) => handleNavLinkClick(event, link)}
                     className={cn(
                       'min-w-0 truncate rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200',
+                      isBusiness &&
+                        link.href === '/business' &&
+                        'business-header-accent',
                       isActive
                         ? 'text-foreground'
                         : 'text-muted-foreground hover:text-foreground',
@@ -311,7 +336,12 @@ export function PublicHeader(props: PublicHeaderProps) {
             </div>
 
             {/* Mobile: compact actions + hamburger */}
-            <div className='flex shrink-0 items-center gap-2 lg:hidden'>
+            <div
+              className={cn(
+                'flex shrink-0 items-center gap-2 lg:hidden',
+                isBusiness && 'business-header-mobile'
+              )}
+            >
               {showThemeSwitch && <ThemeSwitch />}
               {showAuthButtons && !loading && isAuthenticated && (
                 <ProfileDropdown />
