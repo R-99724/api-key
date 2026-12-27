@@ -20,11 +20,17 @@ import { getStatus } from '@/lib/api'
 
 export type ModuleAccess = { enabled: boolean; requireAuth: boolean }
 
-export type HeaderNavModule = 'rankings' | 'pricing' | 'photo' | 'video'
+export type HeaderNavModule =
+  | 'business'
+  | 'rankings'
+  | 'pricing'
+  | 'photo'
+  | 'video'
 
 export type HeaderNavModules = {
   home: boolean
   console: boolean
+  business: ModuleAccess
   pricing: ModuleAccess
   rankings: ModuleAccess
   photo: ModuleAccess
@@ -37,6 +43,7 @@ export type HeaderNavModules = {
 const DEFAULT_HEADER_NAV_MODULES: HeaderNavModules = {
   home: true,
   console: true,
+  business: { enabled: true, requireAuth: false },
   pricing: { enabled: true, requireAuth: false },
   rankings: { enabled: true, requireAuth: false },
   docs: true,
@@ -46,6 +53,7 @@ const DEFAULT_HEADER_NAV_MODULES: HeaderNavModules = {
 }
 
 const DEFAULTS: Record<HeaderNavModule, ModuleAccess> = {
+  business: DEFAULT_HEADER_NAV_MODULES.business,
   pricing: DEFAULT_HEADER_NAV_MODULES.pricing,
   rankings: DEFAULT_HEADER_NAV_MODULES.rankings,
   photo: DEFAULT_HEADER_NAV_MODULES.photo,
@@ -55,6 +63,7 @@ const DEFAULTS: Record<HeaderNavModule, ModuleAccess> = {
 function cloneHeaderNavDefaults(): HeaderNavModules {
   return {
     ...DEFAULT_HEADER_NAV_MODULES,
+    business: { ...DEFAULT_HEADER_NAV_MODULES.business },
     pricing: { ...DEFAULT_HEADER_NAV_MODULES.pricing },
     rankings: { ...DEFAULT_HEADER_NAV_MODULES.rankings },
     photo: { ...DEFAULT_HEADER_NAV_MODULES.photo },
@@ -118,6 +127,10 @@ export function parseHeaderNavModules(raw: unknown): HeaderNavModules {
   if (!parsed) return result
 
   Object.entries(parsed).forEach(([key, value]) => {
+    if (key === 'business') {
+      result.business = parseAccess(value, result.business)
+      return
+    }
     if (key === 'pricing') {
       result.pricing = parseAccess(value, result.pricing)
       return

@@ -90,12 +90,7 @@ export function Business(props: BusinessProps) {
     <PublicLayout
       showMainContainer={false}
       navLinks={navLinks}
-      headerProps={{
-        className: 'business-header',
-        showAuthButtons: false,
-        showLanguageSwitcher: false,
-        showNotifications: false,
-      }}
+      headerProps={{ className: 'business-header' }}
     >
       <main className='business-page'>
         <section className='business-hero' aria-labelledby='business-title'>

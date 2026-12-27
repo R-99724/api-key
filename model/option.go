@@ -211,6 +211,10 @@ func SyncOptions(frequency int) {
 }
 
 func validateOptionValue(key string, value string) error {
+	if key == BusinessInquiryEmailNotificationOptionKey {
+		_, err := ParseBusinessInquiryEmailNotification([]byte(value))
+		return err
+	}
 	if key == operation_setting.ToolPriceOptionKey {
 		return operation_setting.ValidateToolPricesJSON(value)
 	}

@@ -29,7 +29,7 @@ export type TopNavLink = {
  * }
  */
 export function useTopNavLinks(): TopNavLink[] {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { status } = useStatus()
   const { auth } = useAuthStore()
 
@@ -57,16 +57,17 @@ export function useTopNavLinks(): TopNavLink[] {
     links.push({ title: t('Console'), href: '/dashboard' })
   }
 
-  // Business Consultation -> /business (always visible, next to Console)
-  links.push({
-    title: t('Business Consultation', {
-      defaultValue: i18n.resolvedLanguage?.startsWith('zh')
-        ? '商务咨询'
-        : 'Business Consultation',
-    }),
-    href: '/business',
-    accent: true,
-  })
+  // Business Consultation -> /business (next to Console)
+  const business = modules?.business
+  if (business && typeof business === 'object' && business.enabled) {
+    const requiresAuth = business.requireAuth && !isAuthed
+    links.push({
+      title: t('Business Consultation'),
+      href: '/business',
+      requiresAuth,
+      accent: true,
+    })
+  }
 
   // Pricing
   const pricing = modules?.pricing

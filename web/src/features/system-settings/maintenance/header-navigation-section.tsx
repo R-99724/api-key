@@ -34,6 +34,8 @@ import {
 const headerNavSchema = z.object({
   home: z.boolean(),
   console: z.boolean(),
+  businessEnabled: z.boolean(),
+  businessRequireAuth: z.boolean(),
   pricingEnabled: z.boolean(),
   pricingRequireAuth: z.boolean(),
   rankingsEnabled: z.boolean(),
@@ -63,6 +65,14 @@ const toFormValues = (config: HeaderNavModulesConfig): HeaderNavFormValues => ({
     config.console === undefined
       ? HEADER_NAV_DEFAULT.console
       : Boolean(config.console),
+  businessEnabled:
+    config.business?.enabled === undefined
+      ? HEADER_NAV_DEFAULT.business.enabled
+      : Boolean(config.business.enabled),
+  businessRequireAuth:
+    config.business?.requireAuth === undefined
+      ? HEADER_NAV_DEFAULT.business.requireAuth
+      : Boolean(config.business.requireAuth),
   pricingEnabled:
     config.pricing?.enabled === undefined
       ? HEADER_NAV_DEFAULT.pricing.enabled
@@ -127,6 +137,11 @@ export function HeaderNavigationSection({
       console: values.console,
       docs: values.docs,
       about: values.about,
+      business: {
+        ...(config.business ?? HEADER_NAV_DEFAULT.business),
+        enabled: values.businessEnabled,
+        requireAuth: values.businessRequireAuth,
+      },
       pricing: {
         ...(config.pricing ?? HEADER_NAV_DEFAULT.pricing),
         enabled: values.pricingEnabled,
@@ -195,6 +210,7 @@ export function HeaderNavigationSection({
     enabledKey: keyof HeaderNavFormValues
     requireAuthKey: keyof HeaderNavFormValues
     requireAuthDependsOn:
+      | 'businessEnabled'
       | 'pricingEnabled'
       | 'rankingsEnabled'
       | 'photoEnabled'
@@ -204,6 +220,17 @@ export function HeaderNavigationSection({
     requireAuthTitle: string
     requireAuthDescription: string
   }> = [
+    {
+      enabledKey: 'businessEnabled',
+      requireAuthKey: 'businessRequireAuth',
+      requireAuthDependsOn: 'businessEnabled',
+      title: t('Business Consultation'),
+      description: t('Business consultation page and inquiry submissions.'),
+      requireAuthTitle: t('Require login to access Business Consultation'),
+      requireAuthDescription: t(
+        'Visitors must authenticate before accessing Business Consultation or submitting an inquiry.'
+      ),
+    },
     {
       enabledKey: 'pricingEnabled',
       requireAuthKey: 'pricingRequireAuth',

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
+import { EmailNotificationSettings } from './components/email-notification-settings'
 import { useBusinessTranslation } from './i18n'
 import type { BusinessInquiry } from './types'
 
@@ -52,6 +53,7 @@ export function BusinessInquiries() {
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
         <div className='space-y-4 pb-6'>
+          <EmailNotificationSettings key={adminId} adminId={adminId} />
           {isPending && <p role='status'>{t('Loading')}</p>}
           {isError && <p role='alert'>{t('Failed to load')}</p>}
           {data?.items.length === 0 && <p>{t('No data')}</p>}

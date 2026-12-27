@@ -179,6 +179,24 @@ export function InquiryForm(props: InquiryFormProps) {
               </p>
             )}
           </div>
+          <div className='business-field'>
+            <label htmlFor='business-contact'>{t('form.contact')}</label>
+            <input
+              id='business-contact'
+              maxLength={160}
+              placeholder={t('form.contactPlaceholder')}
+              aria-invalid={!!errors.contact}
+              aria-describedby={
+                errors.contact ? 'business-contact-error' : undefined
+              }
+              {...props.form.register('contact')}
+            />
+            {errors.contact && (
+              <p id='business-contact-error' className='business-error'>
+                {fieldError('contact')}
+              </p>
+            )}
+          </div>
           <div className='business-field business-field-wide'>
             <label htmlFor='business-description'>
               {t('form.description')} <span aria-hidden='true'>*</span>
@@ -226,24 +244,6 @@ export function InquiryForm(props: InquiryFormProps) {
               {errors.company && (
                 <p id='business-company-error' className='business-error'>
                   {fieldError('company')}
-                </p>
-              )}
-            </div>
-            <div className='business-field'>
-              <label htmlFor='business-contact'>{t('form.contact')}</label>
-              <input
-                id='business-contact'
-                maxLength={160}
-                placeholder={t('form.contactPlaceholder')}
-                aria-invalid={!!errors.contact}
-                aria-describedby={
-                  errors.contact ? 'business-contact-error' : undefined
-                }
-                {...props.form.register('contact')}
-              />
-              {errors.contact && (
-                <p id='business-contact-error' className='business-error'>
-                  {fieldError('contact')}
                 </p>
               )}
             </div>

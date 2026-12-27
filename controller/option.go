@@ -81,7 +81,7 @@ func GetOptions(c *gin.Context) {
 	optionValues := make(map[string]string)
 	common.OptionMapRWMutex.Lock()
 	for k, v := range common.OptionMap {
-		if k == "theme.frontend" {
+		if k == "theme.frontend" || k == model.BusinessInquiryEmailNotificationOptionKey {
 			continue
 		}
 		value := common.Interface2String(v)
@@ -129,6 +129,10 @@ func UpdateOption(c *gin.Context) {
 			"success": false,
 			"message": "无效的参数",
 		})
+		return
+	}
+	if option.Key == model.BusinessInquiryEmailNotificationOptionKey {
+		common.ApiErrorMsg(c, "请通过合作邀请邮件通知专用接口修改此配置")
 		return
 	}
 	switch option.Value.(type) {

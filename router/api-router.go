@@ -51,8 +51,10 @@ func SetApiRouter(router *gin.Engine) {
 
 		apiRouter.POST("/upload/image", middleware.UserAuth(), controller.UploadImage)
 
-		apiRouter.POST("/business-inquiries", middleware.CriticalRateLimit(), anonymousRequestBodyLimit, middleware.TryUserAuth(), controller.CreateBusinessInquiry)
+		apiRouter.POST("/business-inquiries", middleware.CriticalRateLimit(), anonymousRequestBodyLimit, middleware.HeaderNavModuleAuth("business"), controller.CreateBusinessInquiry)
 		apiRouter.GET("/business-inquiries", middleware.AdminAuth(), middleware.DisableCache(), controller.ListBusinessInquiries)
+		apiRouter.GET("/business-inquiries/email-notification", middleware.AdminAuth(), middleware.DisableCache(), controller.GetBusinessInquiryEmailNotification)
+		apiRouter.PUT("/business-inquiries/email-notification", middleware.AdminAuth(), middleware.DisableCache(), controller.UpdateBusinessInquiryEmailNotification)
 		apiRouter.GET("/verification", middleware.EmailVerificationRateLimit(), middleware.TurnstileCheck(), controller.SendEmailVerification)
 		apiRouter.GET("/reset_password", middleware.CriticalRateLimit(), middleware.TurnstileCheck(), controller.SendPasswordResetEmail)
 		apiRouter.POST("/user/reset", middleware.CriticalRateLimit(), anonymousRequestBodyLimit, controller.ResetPassword)
